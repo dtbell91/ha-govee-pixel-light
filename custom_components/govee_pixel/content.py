@@ -44,6 +44,9 @@ KIND_NOW_PLAYING = "now_playing"  # album art + scrolling title while a media pl
 # where the light can't draw them: Govee's firmware, older pixeld builds).
 KIND_WEATHER_LIVE = "weather_live"
 KIND_FORECAST_LIVE = "forecast_live"
+# Christmas and New Year scenes drawn live by pixeld (the tree, advent calendar, Santa's sleigh, the fireplace, the
+# elf, fireworks), different every day of December.
+KIND_FESTIVE = "festive"
 
 ATTR_CALENDAR_ENTITY = "calendar_entity"
 ATTR_HOURS = "hours"
@@ -105,6 +108,7 @@ CLOCK_OPTIONS = {
     # item in the same playlist uses); weather_background: false for a plain black background
     vol.Optional(ATTR_WEATHER_ENTITY): cv.entity_domain("weather"),
     vol.Optional(ATTR_WEATHER_BACKGROUND, default=True): cv.boolean,
+    vol.Optional("lights", default=False): cv.boolean,  # fairy lights across the weather sky
 }
 
 # The weather card's info pages (pixeld), in their default order.
@@ -126,12 +130,25 @@ WEATHER_LIVE_OPTIONS = {
     vol.Optional("temp_seconds"): PAGE_SECONDS,
     vol.Optional("transition"): vol.All(vol.Coerce(float), vol.Range(0, 2)),
     vol.Optional("restart_pages", default=False): cv.boolean,
+    vol.Optional("lights", default=False): cv.boolean,  # fairy lights strung across the top of the sky
 }
 
 FORECAST_LIVE_OPTIONS = {
     vol.Required(ATTR_WEATHER_ENTITY): cv.entity_domain("weather"),
     vol.Optional(ATTR_TEMPERATURE_UNIT): vol.In(["°C", "°F"]),
     vol.Optional("page_seconds"): PAGE_SECONDS,  # highs and lows, then days and rain chances
+}
+
+# The festive card's scenes (pixeld). Left out: the date's own (the elf and the advent calendar until Christmas,
+# fireworks for New Year), in a different order each day.
+FESTIVE_SCENES = ["tree", "advent", "sleigh", "fireplace", "elf", "fireworks"]
+
+FESTIVE_OPTIONS = {
+    vol.Optional("scenes"): vol.All(cv.ensure_list, [vol.In(FESTIVE_SCENES)]),
+    vol.Optional("scene_seconds"): vol.All(vol.Coerce(float), vol.Range(3, 3600)),  # default 15
+    vol.Optional(ATTR_MESSAGE): cv.string,  # scrolls along the bottom (left out: the day's greeting, if any)
+    vol.Optional("message_color"): RGB,
+    vol.Optional("stockings"): vol.All(vol.Coerce(int), vol.Range(0, 6)),  # on the mantel (default 4)
 }
 
 OPTIONS = {
@@ -142,6 +159,7 @@ OPTIONS = {
     KIND_TEXT: TEXT_OPTIONS,
     KIND_ANIMATION: ANIMATION_OPTIONS,
     KIND_CLOCK: CLOCK_OPTIONS,
+    KIND_FESTIVE: FESTIVE_OPTIONS,
 }
 
 CALENDAR_OPTIONS = {
@@ -193,9 +211,10 @@ def source_entities(hass: HomeAssistant, kind: str, data: dict) -> list[str]:
 CONDITIONAL_KINDS = {KIND_CALENDAR, KIND_NOW_PLAYING}
 
 # Kinds the light draws itself (pixeld cards) rather than Home Assistant rendering an image.
-CARD_KINDS = {KIND_CLOCK, KIND_WEATHER_LIVE, KIND_FORECAST_LIVE}
+CARD_KINDS = {KIND_CLOCK, KIND_WEATHER_LIVE, KIND_FORECAST_LIVE, KIND_FESTIVE}
 # ... and the pixeld card type each is drawn as (px/info "cards" lists the types a build draws).
-CARD_TYPES = {KIND_CLOCK: "clock", KIND_WEATHER_LIVE: "weather", KIND_FORECAST_LIVE: "forecast"}
+CARD_TYPES = {KIND_CLOCK: "clock", KIND_WEATHER_LIVE: "weather", KIND_FORECAST_LIVE: "forecast",
+              KIND_FESTIVE: "festive"}
 
 
 def clock_card(hass: HomeAssistant, data: dict) -> dict:
@@ -298,14 +317,21 @@ def _hex_rgb(v: Any) -> list[int] | None:
 
 
 async def async_card(hass: HomeAssistant, kind: str, data: dict) -> dict:
-    """pixeld card spec for a card item (clock, weather_live, forecast_live), with the data it draws."""
+    """pixeld card spec for a card item (clock, weather_live, forecast_live, festive), with the data it draws."""
     from homeassistant.util import dt as dt_util
 
+    if kind == KIND_FESTIVE:
+        return _compact({"type": "festive", "tz": hass.config.time_zone, "lat": round(hass.config.latitude, 2),
+                         "lon": round(hass.config.longitude, 2), "scenes": data.get("scenes") or None,
+                         "scene_seconds": data.get("scene_seconds"), "message": data.get(ATTR_MESSAGE),
+                         "message_color": list(data["message_color"]) if data.get("message_color") else None,
+                         "stockings": data.get("stockings")})
     if kind == KIND_CLOCK:
         card = clock_card(hass, data)
         if (entity_id := data.get(ATTR_WEATHER_ENTITY)) and data.get(ATTR_WEATHER_BACKGROUND, True):
             try:  # the sky behind the time; without it, still a clock
-                sky = await async_card(hass, KIND_WEATHER_LIVE, {ATTR_WEATHER_ENTITY: entity_id})
+                sky = await async_card(hass, KIND_WEATHER_LIVE,
+                                       {ATTR_WEATHER_ENTITY: entity_id, "lights": data.get("lights", False)})
             except HomeAssistantError as err:
                 _LOGGER.debug("clock: no weather background: %s", err)
             else:
@@ -348,7 +374,7 @@ async def async_card(hass: HomeAssistant, kind: str, data: dict) -> dict:
             # how the info pages are shown
             "pages": data.get("pages"), "page_seconds": data.get("page_seconds"),
             "temp_seconds": data.get("temp_seconds"), "transition": data.get("transition"),
-            "restart_pages": data.get("restart_pages") or None}
+            "restart_pages": data.get("restart_pages") or None, "lights": data.get("lights") or None}
     # today's high and low and rain from the daily forecast, if its first day is today
     today = next((f for f in daily[:2] if (w := _local(hass, f)) is not None and w.date() == now.date()), None)
     if today is None and daily and (w := _local(hass, daily[0])) is not None and w - now < timedelta(hours=12):
@@ -698,6 +724,10 @@ async def _prepare_clock(hass: HomeAssistant, data: dict) -> Prepared:
     raise HomeAssistantError("clock items are drawn by the light itself and need the pixeld connection type")
 
 
+async def _prepare_festive(hass: HomeAssistant, data: dict) -> Prepared:
+    raise HomeAssistantError("festive items are drawn by the light itself and need pixeld 0.7 or later")
+
+
 async def _prepare_animation(hass: HomeAssistant, data: dict) -> Prepared:
     name = data[ATTR_ANIMATION]
     return Prepared(_generated(lambda _: animations.scene(name)), (0, 0, 0), f"animation {name}")
@@ -709,6 +739,7 @@ PREPARE = {
     KIND_TEXT: _prepare_text,
     KIND_ANIMATION: _prepare_animation,
     KIND_CLOCK: _prepare_clock,
+    KIND_FESTIVE: _prepare_festive,
     KIND_WEATHER_LIVE: _prepare_weather_live,
     KIND_FORECAST_LIVE: _prepare_forecast_live,
     KIND_CALENDAR: _prepare_calendar,

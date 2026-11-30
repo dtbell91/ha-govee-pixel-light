@@ -314,6 +314,7 @@
         "clock": "Clock (pixeld)",
         "weather_live": "Live weather scene (pixeld)",
         "forecast_live": "Live forecast (pixeld)",
+        "festive": "Festive scenes: Christmas and New Year (pixeld)",
         "calendar": "Calendar (upcoming events)",
         "now_playing": "Now playing (media player)"
       }

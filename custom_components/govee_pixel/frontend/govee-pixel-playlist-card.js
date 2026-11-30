@@ -11,7 +11,7 @@ const DOMAIN = "govee_pixel";
 const TYPE_ICONS = {
   image: "mdi:image", weather: "mdi:weather-partly-cloudy", text: "mdi:format-text", animation: "mdi:animation-play",
   clock: "mdi:clock-outline", calendar: "mdi:calendar", weather_live: "mdi:weather-partly-rainy",
-  forecast_live: "mdi:calendar-week", now_playing: "mdi:music",
+  forecast_live: "mdi:calendar-week", festive: "mdi:pine-tree", now_playing: "mdi:music",
 };
 const TYPES = Object.keys(TYPE_ICONS);
 
@@ -19,6 +19,11 @@ const WEATHER_PAGES = {
   temperature: "Temperature", warnings: "Warnings", high_low: "High / low", feels_like: "Feels like",
   rain: "Rain", wind: "Wind", uv: "UV index", fire: "Fire danger", sun: "Sunrise / sunset",
 };
+const FESTIVE_SCENES = {
+  tree: "Christmas tree", advent: "Advent calendar", sleigh: "Santa's sleigh", fireplace: "Fireplace",
+  elf: "Elf on the shelf", fireworks: "New Year fireworks",
+};
+const DEFAULT_SCENE_SECONDS = 15;
 const DEFAULT_PAGE_SECONDS = 4, DEFAULT_TEMP_SECONDS = 6, DEFAULT_TRANSITION = 0.35;
 
 const NEW_ITEM_OPTIONS = {
@@ -30,6 +35,7 @@ const NEW_ITEM_OPTIONS = {
   calendar: { calendar_entity: "calendar.family" },
   weather_live: { weather_entity: "weather.home" },
   forecast_live: { weather_entity: "weather.home" },
+  festive: {},
   now_playing: { this_room_only: true },
 };
 
@@ -232,13 +238,27 @@ class GoveePixelPlaylistCard extends HTMLElement {
         ${this._slider("transition", "Slide between pages", o.transition ?? DEFAULT_TRANSITION, 0, 2, 0.05, "s")}
         <label class="check"><input type="checkbox" data-opt="restart_pages" ${o.restart_pages ? "checked" : ""}>
           Start from the first page every time <span class="hint">(otherwise it carries on where it left off)</span></label>
+        <label class="check"><input type="checkbox" data-opt="lights" ${o.lights ? "checked" : ""}> Fairy lights across the sky</label>
         ${this._pageTotal(d)}`;
+    } else if (d.type === "festive") {
+      const on = (sc) => (o.scenes || []).includes(sc);
+      specific = `
+        <div class="sect">Scenes <span class="hint">none ticked: the day's own, in a different order each day</span></div>
+        <div class="pages">${Object.keys(FESTIVE_SCENES).map((sc) => `
+          <div class="page ${on(sc) || !o.scenes ? "" : "off"}">
+            <label><input type="checkbox" data-scene="${sc}" ${on(sc) ? "checked" : ""}> ${FESTIVE_SCENES[sc]}</label>
+          </div>`).join("")}</div>
+        ${this._slider("scene_seconds", "Each scene", o.scene_seconds ?? DEFAULT_SCENE_SECONDS, 3, 120, 1, "s")}
+        ${this._slider("stockings", "Stockings on the mantel", o.stockings ?? 4, 0, 6, 1, "")}
+        <label class="field">Message <span class="hint">(scrolls along the bottom; empty: the day's greeting)</span>
+          <input type="text" data-opt="message" value="${esc(o.message)}"></label>`;
     } else if (d.type === "forecast_live") {
       specific = this._slider("page_seconds", "Highs and lows, then days", o.page_seconds ?? DEFAULT_PAGE_SECONDS, 1, 30, 0.5, "s");
     } else if (d.type === "clock") {
       specific = `
         <label class="check"><input type="checkbox" data-opt="weather_background" ${o.weather_background !== false ? "checked" : ""}>
           Live weather behind the time <span class="hint">(from the playlist's live weather item, or weather_entity)</span></label>
+        <label class="check"><input type="checkbox" data-opt="lights" ${o.lights ? "checked" : ""}> Fairy lights across the sky</label>
         <label class="check"><input type="checkbox" data-opt="hour12" ${o.hour12 ? "checked" : ""}> 12-hour</label>
         <label class="check"><input type="checkbox" data-opt="seconds" ${o.seconds ? "checked" : ""}> Seconds bar</label>
         <label class="field">Date <select data-opt="date">
@@ -394,7 +414,19 @@ class GoveePixelPlaylistCard extends HTMLElement {
       if (committed) this._redrawEditor();
       return;
     }
+    if (t.dataset.scene) {
+      const on = new Set(d.options.scenes || []);
+      if (t.checked) on.add(t.dataset.scene); else on.delete(t.dataset.scene);
+      d.options.scenes = Object.keys(FESTIVE_SCENES).filter((sc) => on.has(sc));
+      if (!d.options.scenes.length) delete d.options.scenes;
+      if (committed) this._redrawEditor();
+      return;
+    }
     if (t.dataset.opt) {
+      if (t.dataset.opt === "message" && d.type === "festive" && val === "") {
+        delete d.options.message;
+        return;
+      }
       d.options[t.dataset.opt] = val;
       this._syncPair(t);
       if (committed) this._redrawEditor();

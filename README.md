@@ -247,7 +247,40 @@ With the pixeld connection type the playlist works as a small dashboard. Extra i
 | `calendar` | `calendar_entity` (one or a list), `hours` ahead (24), `color`, `size` (`auto` / `large`) | The next day's events: a calendar page with the day, TDAY / TMRW / weekday and time, the names below (`+2` if more follow on later days). `auto`: small text wrapped onto up to 3 lines, a line too wide for the panel sliding in place, big scrolling text if it needs more; `large`: always big scrolling text (readable from further away). Left out when there are no events |
 | `weather_live` | `weather_entity`, `temperature_unit`, `hour12` (sunrise/sunset times); optional `hourly_entity`, `fire_danger_entity`, `warnings_entity` (found automatically); how the pages under the sky are shown: `pages`, `page_seconds`, `temp_seconds`, `transition`, `restart_pages` (see below) | A live weather scene drawn by the light (see below) |
 | `forecast_live` | `weather_entity`, `temperature_unit`, `page_seconds` (4: highs and lows, then days and rain chance) | The next three days, drawn by the light: animated icons, high and low, then the day and chance of rain, with a rain-chance bar under each day |
+| `festive` | `scenes`, `scene_seconds` (15), `message`, `message_color`, `stockings` (4) (see below) | Christmas and New Year scenes drawn by the light, different every day of December |
 | `now_playing` | `media_player_entity` (one or a list; optional with `this_room_only` or `areas`), `color`, `this_room_only`, `areas` | Album art with title and artist scrolling along the bottom, for the first listed player that's playing. Limited to a room, any other media player playing there is shown too (after the listed ones; those reporting a title and artwork first), so no list is needed. `this_room_only: true`: only while it plays in the light's area — the player itself is in that area, or what it reports playing on (`source`, e.g. a Spotify Connect device, incl. Music Assistant's "… \| Music Assistant") is the name of a media player or device there. `areas` (ids or names): count these areas as the room instead, e.g. an open-plan living, kitchen and dining split into three HA areas. Music on a phone is left out. With pixeld, a new track (or music starting) is shown straight away for the item's duration, then the rotation carries on (not over an image or message being shown) |
+
+#### Festive scenes (`festive`)
+
+Christmas and New Year, drawn live by the light like the weather: nothing is a fixed animation, so every day of
+December looks a little different and every time the item comes round it shows something new.
+
+| Scene | |
+|---|---|
+| `tree` | A tree with fairy lights in the day's colours, running through twinkle / chase / alternate / breathe / sparkle; baubles, a glowing star, snow falling, and one more present underneath every few days (the full pile on Christmas Day) |
+| `advent` | An advent calendar (its doors in a different order each year): a door open for every day so far, today's swinging open, and the sleeps left until Christmas |
+| `sleigh` | Santa and his reindeer over a snowy town (a different town each day; lit windows, smoking chimneys), the moon at its real phase, a new run every few seconds with Rudolph's nose lighting the way |
+| `fireplace` | A fire lighting the room, stockings on the mantel (full on Christmas morning), a wreath with lights, candles |
+| `elf` | The elf on the shelf, somewhere new every time the scene comes back (sitting on the shelf, peeking over the books, in the mug, hanging off the shelf), glancing about and blinking; a toy train runs across the floor now and then |
+| `fireworks` | Rockets over a city by the water: peonies, rings, gold willows and glitter, reflected in the water |
+
+The item shows one scene each time it comes round, and moves on to the next every `scene_seconds` while it is
+on screen. Without `scenes`, the date picks them (the elf and the advent calendar until Christmas, Santa every
+night up to it, fireworks on New Year's Eve and Day) and shuffles them each day. `message` scrolls along the
+bottom of every scene but the advent calendar; without it, the scenes have their own on the big days ("MERRY
+CHRISTMAS!", "SANTA IS ON HIS WAY!", "HAPPY NEW YEAR"). Use `show_if` to keep it to the season:
+
+```yaml
+action: govee_pixel.playlist_add
+data:
+  device_id: <your light>
+  name: christmas
+  item_type: festive
+  duration: 30
+  show_if: "{{ now().month == 12 or (now().month == 1 and now().day == 1) }}"
+```
+
+`weather_live` and `clock` also take `lights: true`: fairy lights strung across the top of the weather sky.
 
 #### Live weather (`weather_live`, `forecast_live`)
 

@@ -251,6 +251,7 @@ playlist_add:
             - calendar
             - weather_live
             - forecast_live
+            - festive
             - now_playing
     options:
       example: '{"weather_entity": "weather.home"}'
