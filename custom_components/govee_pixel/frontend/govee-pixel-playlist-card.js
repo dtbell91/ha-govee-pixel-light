@@ -239,6 +239,9 @@ class GoveePixelPlaylistCard extends HTMLElement {
         <label class="check"><input type="checkbox" data-opt="restart_pages" ${o.restart_pages ? "checked" : ""}>
           Start from the first page every time <span class="hint">(otherwise it carries on where it left off)</span></label>
         <label class="check"><input type="checkbox" data-opt="lights" ${o.lights ? "checked" : ""}> Fairy lights across the sky</label>
+        <label class="field">Layout <select data-opt="layout">
+          ${[["bottom", "Scene on top, details below"], ["top", "Details on top, scene below"], ["overlay", "Scene fills the panel, details over it"]].map(([v, l]) => `<option value="${v}" ${(o.layout || "bottom") === v ? "selected" : ""}>${l}</option>`).join("")}
+        </select></label>
         ${this._pageTotal(d)}`;
     } else if (d.type === "festive") {
       const on = (sc) => (o.scenes || []).includes(sc);
@@ -258,6 +261,9 @@ class GoveePixelPlaylistCard extends HTMLElement {
       specific = `
         <label class="check"><input type="checkbox" data-opt="weather_background" ${o.weather_background !== false ? "checked" : ""}>
           Live weather behind the time <span class="hint">(from the playlist's live weather item, or weather_entity)</span></label>
+        <label class="field">Layout <select data-opt="layout">
+          ${[["bottom", "Scene on top, the time below"], ["top", "The time on top, scene below"], ["overlay", "Scene fills the panel, the time over it"]].map(([v, l]) => `<option value="${v}" ${(o.layout || "bottom") === v ? "selected" : ""}>${l}</option>`).join("")}
+        </select></label>
         <label class="check"><input type="checkbox" data-opt="lights" ${o.lights ? "checked" : ""}> Fairy lights across the sky</label>
         <label class="check"><input type="checkbox" data-opt="hour12" ${o.hour12 ? "checked" : ""}> 12-hour</label>
         <label class="check"><input type="checkbox" data-opt="seconds" ${o.seconds ? "checked" : ""}> Seconds bar</label>

@@ -314,6 +314,8 @@ How the pages under the sky are shown:
 | `temp_seconds` | How long the temperature shows (default 6) |
 | `page_seconds` | How long each other page shows (default 4) |
 | `transition` | Seconds for one page to slide out and the next in (default 0.35; 0 cuts straight over) |
+| `layout` | `bottom` (default): the sky on top, the pages under it; `top`: the pages on top, the sky and ground under them; `overlay`: the sky fills the panel and the pages are drawn over its lower part, outlined. A `clock` with the weather behind it takes `layout` too (the time under the scene, above it, or over it) |
+| `lights` | Fairy lights strung across the top of the sky (also on a `clock`'s weather) |
 | `restart_pages` | Each time the item comes round, start from the first page. By default it shows the first page, then carries on from where it left off, so a short item still gets through every page over a few turns |
 
 ```yaml

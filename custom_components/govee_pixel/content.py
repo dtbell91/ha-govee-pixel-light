@@ -58,6 +58,9 @@ ATTR_AREAS = "areas"  # ... or in these areas (e.g. an open-plan space split int
 class NothingToShow(HomeAssistantError):
     """The item has nothing to show right now (no events, nothing playing): leave it out of the rotation."""
 CLOCK_DATES = ["weekday_day", "day_month", "month_day", "none"]
+# pixeld: where the weather scene and the details (info pages, or the time) go: the scene on top and the details under
+# it, the details on top, or the scene filling the panel with the details drawn over it
+LAYOUTS = ["bottom", "top", "overlay"]
 
 RGB = vol.All(vol.Coerce(tuple), vol.ExactSequence((cv.byte, cv.byte, cv.byte)))
 
@@ -109,6 +112,7 @@ CLOCK_OPTIONS = {
     vol.Optional(ATTR_WEATHER_ENTITY): cv.entity_domain("weather"),
     vol.Optional(ATTR_WEATHER_BACKGROUND, default=True): cv.boolean,
     vol.Optional("lights", default=False): cv.boolean,  # fairy lights across the weather sky
+    vol.Optional("layout", default="bottom"): vol.In(LAYOUTS),  # with the weather behind the time
 }
 
 # The weather card's info pages (pixeld), in their default order.
@@ -131,6 +135,7 @@ WEATHER_LIVE_OPTIONS = {
     vol.Optional("transition"): vol.All(vol.Coerce(float), vol.Range(0, 2)),
     vol.Optional("restart_pages", default=False): cv.boolean,
     vol.Optional("lights", default=False): cv.boolean,  # fairy lights strung across the top of the sky
+    vol.Optional("layout", default="bottom"): vol.In(LAYOUTS),
 }
 
 FORECAST_LIVE_OPTIONS = {
@@ -221,6 +226,8 @@ def clock_card(hass: HomeAssistant, data: dict) -> dict:
     """pixeld card spec for a clock item, in Home Assistant's time zone."""
     card = {"type": "clock", "tz": hass.config.time_zone, "hour12": data.get("hour12", False),
             "date": data.get("date", "weekday_day"), "seconds": data.get("seconds", False)}
+    if data.get("layout", "bottom") != "bottom":
+        card["layout"] = data["layout"]
     if data.get(ATTR_COLOR):
         card["color"] = list(data[ATTR_COLOR])
     return card
@@ -374,7 +381,8 @@ async def async_card(hass: HomeAssistant, kind: str, data: dict) -> dict:
             # how the info pages are shown
             "pages": data.get("pages"), "page_seconds": data.get("page_seconds"),
             "temp_seconds": data.get("temp_seconds"), "transition": data.get("transition"),
-            "restart_pages": data.get("restart_pages") or None, "lights": data.get("lights") or None}
+            "restart_pages": data.get("restart_pages") or None, "lights": data.get("lights") or None,
+            "layout": data.get("layout") if data.get("layout", "bottom") != "bottom" else None}
     # today's high and low and rain from the daily forecast, if its first day is today
     today = next((f for f in daily[:2] if (w := _local(hass, f)) is not None and w.date() == now.date()), None)
     if today is None and daily and (w := _local(hass, daily[0])) is not None and w - now < timedelta(hours=12):
